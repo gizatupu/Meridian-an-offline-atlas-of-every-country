@@ -1,0 +1,16 @@
+{
+  "name": "meridian-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Meridian - an offline atlas of every country (PWA + Android APK)",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "serve": "node tools/serve.js",
+    "apk": "bash tools/build_apk.sh",
+    "data": "python3 tools/bundle_data.py",
+    "check": "node --check web/js/app.js && node --check web/js/map.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

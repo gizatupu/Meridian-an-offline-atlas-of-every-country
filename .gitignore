@@ -1,0 +1,12 @@
+build/raw/
+build/work/
+build/*.zip
+build/androidsdk*
+build/*.apk
+android/assets/
+android/bin/
+android/gen/
+android/*.apk
+web/download/
+node_modules/
+.DS_Store
