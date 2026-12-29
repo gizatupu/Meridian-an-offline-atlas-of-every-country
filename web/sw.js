@@ -1,4 +1,4 @@
-const VERSION='meridian-20261229a';
+const VERSION='meridian-20261229b';
 const ASSETS=[
 "assets/flags/ad.png",
 "assets/flags/ae.png",
