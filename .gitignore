@@ -10,3 +10,4 @@ android/*.apk
 web/download/
 node_modules/
 .DS_Store
+build/*.idsig
