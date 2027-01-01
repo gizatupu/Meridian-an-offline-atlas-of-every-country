@@ -135,7 +135,7 @@ kbd{font-family:var(--font-m);font-size:9.5px;padding:2px 5px;border:1px solid v
   radial-gradient(900px 420px at 82% -8%,rgba(190,78,43,.10),transparent 65%),
   radial-gradient(700px 420px at 4% 10%,rgba(32,90,85,.08),transparent 60%)}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:clamp(24px,4vw,54px);align-items:end}
-.hero-title{font-size:clamp(42px,5.9vw,84px);margin:16px 0 0;font-family:var(--font-d);font-weight:400;letter-spacing:-.015em;line-height:1.04}
+.hero-title{font-size:clamp(42px,5.9vw,84px);margin:16px 0 0;font-family:var(--font-d);font-weight:400;letter-spacing:-.015em;line-height:1.09}
 .hero-title .l2{display:block;color:var(--terra)}
 .hero-title .l3{display:block;font-family:var(--font-b);font-size:clamp(15px,1.35vw,17.5px);letter-spacing:0;color:var(--ink-soft);margin-top:20px;font-weight:400;line-height:1.55;max-width:48ch}
 .hero-copy .lede{margin-top:22px;max-width:46ch}
