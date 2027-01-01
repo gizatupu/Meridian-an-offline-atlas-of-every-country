@@ -101,6 +101,18 @@ because `textContent` also picks up the `<title>` tooltip text and doubles the m
 of country names is suppressed. Layer deep links accept `?layer=` or the friendlier `?base=relief`
 and `?base=topo`.
 
+## Building the APK
+
+`tools/build_apk.sh` needs a JDK (17 or 21), `zip`, `unzip` and the Android SDK at
+`/workspace/android-sdk` with build-tools 34. A fresh container may lack the JDK and `zip`:
+
+```
+sudo apt-get install -y openjdk-21-jdk-headless zip
+```
+
+GitHub CLI needs the token spelled out when the sandbox has no stored login:
+`GH_TOKEN=$GITHUB_TOKEN gh release create ...`.
+
 ## Signing
 
 `android/meridian.keystore`, alias `meridian`, store/key password `meridian`. Reuse it for
