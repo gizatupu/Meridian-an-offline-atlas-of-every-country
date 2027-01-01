@@ -1,4 +1,4 @@
-const VERSION='meridian-9ede67b3c5';
+const VERSION='meridian-268b543810';
 const ASSETS=[
 "assets/flags/ad.png",
 "assets/flags/ae.png",

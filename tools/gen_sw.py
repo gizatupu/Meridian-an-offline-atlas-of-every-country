@@ -3,7 +3,7 @@
 
 Every file under web/ except the download folder and sw.js itself is precached,
 so a first visit makes the whole atlas available offline. VERSION is derived
-from the file list, which invalidates old caches whenever assets change.
+from the asset contents, so any edit invalidates old caches.
 """
 import hashlib
 import pathlib
@@ -29,8 +29,9 @@ def collect():
 def main():
     files = collect()
     h = hashlib.sha1()
-    for name, size in files:
-        h.update(f"{name}:{size}\n".encode())
+    for name, _ in files:
+        h.update(name.encode())
+        h.update((WEB / name).read_bytes())
     version = "meridian-" + h.hexdigest()[:10]
 
     sw = (WEB / "sw.js").read_text()
