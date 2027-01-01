@@ -3,6 +3,9 @@
 # Requires: JDK 17+, Android SDK build-tools 34 and platform android-34.
 set -euo pipefail
 
+VER="${VER:-1.1}"          # marketing version
+CODE="${CODE:-2}"         # monotonic version code
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_SDK_ROOT:-/workspace/android-sdk}"
 BT="$SDK/build-tools/34.0.0"
@@ -22,7 +25,7 @@ mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex"
 "$BT/aapt2" compile --dir "$APP/res" -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLAT" \
   --manifest "$APP/AndroidManifest.xml" --java "$WORK/gen" -A "$APP/assets" \
-  --min-sdk-version 21 --target-sdk-version 34 --version-code 1 --version-name 1.0 \
+  --min-sdk-version 21 --target-sdk-version 34 --version-code "$CODE" --version-name "$VER" \
   "$WORK/res.zip"
 
 echo "==> compiling java"
@@ -39,9 +42,9 @@ cp "$WORK/base.apk" "$WORK/unsigned.apk"
 "$BT/zipalign" -f -p 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
 mkdir -p "$OUT"
 "$BT/apksigner" sign --ks "$APP/meridian.keystore" --ks-pass pass:meridian \
-  --key-pass pass:meridian --out "$OUT/Meridian-1.0.apk" "$WORK/aligned.apk"
-"$BT/apksigner" verify "$OUT/Meridian-1.0.apk"
+  --key-pass pass:meridian --out "$OUT/Meridian-$VER.apk" "$WORK/aligned.apk"
+"$BT/apksigner" verify "$OUT/Meridian-$VER.apk"
 
 rm -rf "$WORK"
-echo "==> $OUT/Meridian-1.0.apk"
-ls -lh "$OUT/Meridian-1.0.apk"
+echo "==> $OUT/Meridian-$VER.apk"
+ls -lh "$OUT/Meridian-$VER.apk"

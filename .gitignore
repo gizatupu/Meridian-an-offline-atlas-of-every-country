@@ -11,3 +11,6 @@ web/download/
 node_modules/
 .DS_Store
 build/*.idsig
+
+tools/__pycache__/
+__pycache__/

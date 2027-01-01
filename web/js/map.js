@@ -60,13 +60,15 @@
     if (!d) return;
     const [x0, y0] = project(p.bbox[0], p.bbox[1]);
     const [x1, y1] = project(p.bbox[2], p.bbox[3]);
+    // Projected y is negated, so the south edge (lat bbox[1]) has the larger y.
+    const bb = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
     GEO.push({
       iso3: p.iso3, iso2: p.iso2, name: p.name, d,
-      bbox: [x0, y0, x1, y1],
+      bbox: bb,
       lonlat: p.bbox,
       label: project(p.label[0], p.label[1]),
       continent: (BY3[p.iso3] && BY3[p.iso3].continent) || p.continent,
-      area: (BY3[p.iso3] && +BY3[p.iso3].areaKm2) || Math.abs((x1 - x0) * (y1 - y0)),
+      area: (BY3[p.iso3] && +BY3[p.iso3].areaKm2) || (bb[2] - bb[0]) * (bb[3] - bb[1]),
       country: BY3[p.iso3] || null
     });
   });
@@ -229,7 +231,7 @@
         const t = el("text", { x: p[0], y: p[1], class: cls, "text-anchor": "middle" }, this.gLabels);
         t.textContent = l.type === "peak" ? `${l.name} ${l.m || ""}`.trim() : l.name;
         tooltip(t, l.m ? `${l.name} — ${l.m} m` : `${l.name}${l.type ? " — " + l.type : ""}`);
-        this.pLabels.push({ node: t, x: p[0], y: p[1], type: l.type, name: l.name });
+        this.pLabels.push({ node: t, x: p[0], y: p[1], type: l.type, name: l.name, m: l.m || 0 });
       });
 
       this.cityNodes = [];
@@ -330,18 +332,21 @@
       this.animateTo({ x: -XB, y: -YB, w: 2 * XB, h: 2 * YB }, animate);
     }
 
-    flyToISO(iso3, pad = 1.35, animate = true) {
+    flyToISO(iso3, pad = 1.25, animate = true) {
       const g = GEO_BY3[iso3];
-      if (!g) return;
-      this.flyToBBox(g.bbox, pad, animate);
+      if (!g) return false;
+      return this.flyToBBox(g.bbox, pad, animate);
     }
 
     flyToBBox(b, pad = 1.2, animate = true) {
-      let w = (b[2] - b[0]) * pad, h = (b[3] - b[1]) * pad;
+      if (!b || !b.every(v => isFinite(v))) return false;
+      const bw = Math.max(b[2] - b[0], 2 * XB / 400), bh = Math.max(b[3] - b[1], 2 * XB / 400);
       const ar = this.aspect();
+      let w = bw * pad, h = bh * pad;
       if (w / h < ar) w = h * ar; else h = w / ar;
       const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
       this.animateTo({ x: cx - w / 2, y: cy - h / 2, w, h }, animate);
+      return true;
     }
 
     aspect() {
@@ -376,11 +381,14 @@
     }
 
     clampView(v) {
-      v.w = Math.max(0.02, Math.min(2 * XB, v.w));
+      if (!isFinite(v.w) || v.w <= 0) v.w = 2 * XB;
+      v.w = Math.max(2 * XB / 240, Math.min(2 * XB, v.w));
       v.h = v.w * (YB / XB);
       const slack = 0.08;
       const minX = -XB - slack, maxX = XB - v.w + slack;
       const minY = -YB - slack, maxY = YB - v.h + slack;
+      if (!isFinite(v.x)) v.x = (minX + maxX) / 2;
+      if (!isFinite(v.y)) v.y = (minY + maxY) / 2;
       v.x = Math.min(maxX, Math.max(minX, v.x));
       v.y = Math.min(maxY, Math.max(minY, v.y));
     }
@@ -398,9 +406,26 @@
       this.cityNodes.forEach(n => n.dot.setAttribute("r", (0.0042 * w).toFixed(4)));
       this.parkNodes.forEach(n => n.dot.setAttribute("r", (0.0048 * w).toFixed(4)));
       this.mineNodes.forEach(n => n.dot.setAttribute("r", (0.0038 * w).toFixed(4)));
+      // s == 1 at world view; detail labels appear as you zoom in, coarse ones drop out.
+      const peakCands = [], coarseBoxes = [];
       this.pLabels.forEach(n => {
-        const show = w < 1.9 && !(n.type === "peak" && w > 0.7);
+        if (n.type === "peak") {
+          const inRange = s < 0.42 && (s < 0.2 || n.m >= 2000);
+          n.node.style.display = "none";
+          if (inRange) peakCands.push(n);
+          return;
+        }
+        let show;
+        switch (n.type) {
+          case "waterfall": show = s < 0.8; break;
+          case "cape": show = s > 0.45; break;
+          case "island": show = s > 0.55; break;
+          case "island group": show = s > 0.5; break;
+          case "pole": show = true; break;
+          default: show = s > 0.4;
+        }
         n.node.style.display = show ? "" : "none";
+        if (show && s < 0.5) coarseBoxes.push(n);
       });
       this.cityNodes.forEach(n => {
         const show = w < 1.15 && n.pop > (w < 0.5 ? 300000 : 1500000);
@@ -410,6 +435,11 @@
       const maxLabels = Math.round(16 + 230 * Math.pow(1 - s, 1.5));
       const fs = 0.0125 * w, placed = [];
       const inView = (x, y) => x > this.vb.x && x < this.vb.x + this.vb.w && y > this.vb.y && y < this.vb.y + this.vb.h;
+      coarseBoxes.forEach(n => {
+        const txt = n.node.textContent || "";
+        const bw = txt.length * 0.0115 * w * 0.56, bh = 0.0115 * w * 1.15;
+        placed.push([n.x - bw / 2, n.y - bh / 2, n.x + bw / 2, n.y + bh / 2]);
+      });
       this.cLabels.forEach(l => { l.node.style.display = "none"; });
       [...this.cLabels].sort((a, b) => a.rank - b.rank).forEach(l => {
         if (l.rank >= maxLabels) return;
@@ -423,6 +453,21 @@
         placed.push(box);
         l.node.style.display = "";
       });
+      // Summits: highest first, dropped when they collide with each other or a country name.
+      peakCands.sort((a, b) => b.m - a.m);
+      const peakCap = s < 0.1 ? 60 : s < 0.2 ? 26 : 12;
+      let peakShown = 0;
+      for (const n of peakCands) {
+        if (peakShown >= peakCap) break;
+        if (!inView(n.x, n.y)) continue;
+        const txt = n.node.textContent || "";
+        const pf = 0.0115 * w, bw = txt.length * pf * 0.56, bh = pf * 1.15;
+        const box = [n.x - bw / 2, n.y - bh / 2, n.x + bw / 2, n.y + bh / 2];
+        if (placed.some(p => !(box[2] < p[0] || box[0] > p[2] || box[3] < p[1] || box[1] > p[3]))) continue;
+        placed.push(box);
+        n.node.style.display = "";
+        peakShown++;
+      }
       if (this.gParks) this.parkNodes.forEach(n => { n.dot.style.display = w < 0.7 ? "" : "none"; });
       if (this.gMines) this.mineNodes.forEach(n => { n.dot.style.display = w < 0.45 ? "" : "none"; });
     }

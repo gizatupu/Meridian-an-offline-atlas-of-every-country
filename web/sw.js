@@ -1,4 +1,4 @@
-const VERSION='meridian-20261229b';
+const VERSION='meridian-5e1ca87a1a';
 const ASSETS=[
 "assets/flags/ad.png",
 "assets/flags/ae.png",
@@ -250,17 +250,17 @@ const ASSETS=[
 "assets/flags/za.png",
 "assets/flags/zm.png",
 "assets/flags/zw.png",
-"assets/fonts/-F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2",
-"assets/fonts/-F63fjptAgt5VM-kVkqdyU8n1iEq129k.woff2",
-"assets/fonts/-F6qfjptAgt5VM-kVkqdyU8n3twJwl5FgtIU.woff2",
-"assets/fonts/-F6qfjptAgt5VM-kVkqdyU8n3twJwlBFgg.woff2",
-"assets/fonts/-F6qfjptAgt5VM-kVkqdyU8n3vAOwl5FgtIU.woff2",
-"assets/fonts/-F6qfjptAgt5VM-kVkqdyU8n3vAOwlBFgg.woff2",
-"assets/fonts/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxC9TeA.woff2",
-"assets/fonts/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCFTeO-U.woff2",
-"assets/fonts/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2",
-"assets/fonts/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko40yyygA.woff2",
+"assets/fonts/archivo-latin-ext-normal-300700.woff2",
+"assets/fonts/archivo-latin-normal-300700.woff2",
+"assets/fonts/bodoni-moda-latin-ext-normal-400900.woff2",
+"assets/fonts/bodoni-moda-latin-normal-400900.woff2",
 "assets/fonts/fonts.css",
+"assets/fonts/newsreader-latin-ext-normal-300600.woff2",
+"assets/fonts/newsreader-latin-normal-300600.woff2",
+"assets/fonts/space-mono-latin-ext-normal-400.woff2",
+"assets/fonts/space-mono-latin-ext-normal-700.woff2",
+"assets/fonts/space-mono-latin-normal-400.woff2",
+"assets/fonts/space-mono-latin-normal-700.woff2",
 "assets/icon-192.png",
 "assets/icon-512.png",
 "assets/icon.svg",
@@ -527,16 +527,38 @@ const ASSETS=[
 "js/app.js",
 "js/map.js",
 "manifest.webmanifest"
-];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(VERSION).then(c=>c.addAll(ASSETS)).catch(()=>{}));});
+];self.addEventListener('install',e=>{e.waitUntil((async()=>{
+  const c=await caches.open(VERSION);
+  // Batched, per-file adds: one missing asset must not void the whole offline pack.
+  for(let i=0;i<ASSETS.length;i+=24){
+    await Promise.all(ASSETS.slice(i,i+24).map(u=>c.add(u).catch(()=>{})));
+  }
+  await self.skipWaiting();
+})());});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET') return;
-  if(e.request.mode==='navigate'){
-    e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(VERSION).then(x=>x.put(e.request,c));return r;}).catch(()=>caches.match('index.html')));
+  const req=e.request;
+  if(req.mode==='navigate'){
+    // Offline-first shell, refreshed in the background when a network is available.
+    e.respondWith((async()=>{
+      const cache=await caches.open(VERSION);
+      const hit=await cache.match('index.html');
+      const net=fetch(req).then(r=>{if(r&&r.ok)cache.put('index.html',r.clone());return r;}).catch(()=>null);
+      return hit||(await net)||cache.match('index.html');
+    })());
     return;
   }
-  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{
-    const copy=res.clone(); caches.open(VERSION).then(c=>c.put(e.request,copy)); return res;
-  }).catch(()=>caches.match('index.html'))));
+  e.respondWith((async()=>{
+    const cache=await caches.open(VERSION);
+    const hit=await cache.match(req);
+    if(hit){fetch(req).then(r=>{if(r&&r.ok)cache.put(req,r.clone());}).catch(()=>{});return hit;}
+    try{
+      const res=await fetch(req);
+      if(res&&res.ok)cache.put(req,res.clone());
+      return res;
+    }catch(err){
+      return hit||Response.error();
+    }
+  })());
 });

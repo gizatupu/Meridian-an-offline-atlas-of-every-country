@@ -29,21 +29,21 @@ npm start          # node tools/serve.js — static server on http://127.0.0.1:1
 ```
 
 No build step: `tools/serve.js` serves `web/` directly and exposes the APK at
-`/download/Meridian-1.0.apk`. Any static server works too (`cd web && python3 -m http.server 12000`).
+`/download/Meridian-1.1.apk`. Any static server works too (`cd web && python3 -m http.server 12000`).
 
 The service worker (`web/sw.js`) caches the bundle, so after the first load the atlas works
 offline in the browser too.
 
 ## Install the Android app
 
-`build/Meridian-1.0.apk` (16 MB, signed, minSdk 21, targetSdk 34).
+`build/Meridian-1.1.apk` (16 MB, signed, minSdk 21, targetSdk 34).
 
 ```bash
-adb install -r build/Meridian-1.0.apk
+adb install -r build/Meridian-1.1.apk
 ```
 
 Or copy the APK to a phone and open it (allow "install unknown apps" for your file manager).
-It is also served at `web/download/Meridian-1.0.apk` for download from the web build.
+It is also served at `web/download/Meridian-1.1.apk` for download from the web build.
 
 ## Rebuild the APK
 
@@ -74,7 +74,7 @@ python3 tools/bundle_data.py    # merge into the compact JS bundles the app read
 
 CIA World Factbook (public domain) · Natural Earth (public domain) · NOAA ETOPO1 (public
 domain) · RESOLVE Ecoregions 2017 (CC BY 4.0) · Wikidata (CC0) · World Bank (CC BY 4.0) ·
-flagcdn.com · mledoze/countries (ODbL). Typefaces: Fraunces, Plus Jakarta Sans, IBM Plex Mono
+flagcdn.com · mledoze/countries (ODbL). Typefaces: Bodoni Moda, Newsreader, Archivo, Space Mono (all SIL OFL, self-hosted in `web/assets/fonts`)
 (SIL OFL).
 
 Borders are drawn for cartographic convenience and do not imply endorsement of any claim.

@@ -124,12 +124,30 @@
     return { seg: path.split("/").filter(Boolean), params: new URLSearchParams(qs || "") };
   }
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+  // Re-focusing the live map avoids a full SVG rebuild (and its white flash).
+  function refocusLiveMap() {
+    if (!mapInst || currentView !== "maps") return false;
+    const f = (new URLSearchParams((location.hash.split("?")[1] || "")).get("focus") || "").toUpperCase();
+    if (!f || !BY3[f]) return false;
+    const chip = $("#mhFocus");
+    if (chip) {
+      chip.hidden = false;
+      chip.href = `#/c/${f}`;
+      chip.innerHTML = `${ic("back")}<span>${esc(BY3[f].name)} profile</span>`;
+    }
+    if (!mapInst.flyToISO(f)) mapInst.fit();
+    mapInst.select(f);
+    return true;
+  }
+
   function render() {
+    if (refocusLiveMap()) return;
     const { seg, params } = parse();
     const name = seg[0] || "home";
     const fn = routes[name] || routes.home;
     $("#view").innerHTML = fn(seg.slice(1), params) || "";
     currentView = name;
+    if (name !== "maps") mapInst = null;
     $$(".nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === name || ((name === "country" || name === "c") && a.dataset.nav === "atlas")));
     window.scrollTo(0, 0);
     if (routes[`${name}:mount`]) routes[`${name}:mount`](seg.slice(1), params);
@@ -913,7 +931,7 @@
       </aside>
       <div class="map-stage" id="mapStage">
         <svg class="bigmap" id="bigmap" role="img" aria-label="World map"></svg>
-        <div class="map-hud"><div class="mh-title" id="mhTitle">Political map</div><div class="mh-sub">Equal Earth projection · offline</div></div>
+        <div class="map-hud"><div class="mh-title" id="mhTitle">Political map</div><div class="mh-sub">Equal Earth projection · offline</div><a class="mh-focus" id="mhFocus" hidden></a></div>
         <div class="map-search">${ic("search")}<input id="mapSearch" placeholder="Fly to a country…" autocomplete="off"></div>
         <div class="map-ctrl">
           <button data-zoom="in" aria-label="Zoom in">${ic("plus")}</button>
@@ -1009,7 +1027,7 @@
     }));
     $$("[data-zoom]").forEach(b => b.addEventListener("click", () => {
       const z = b.dataset.zoom;
-      if (z === "reset") { mapInst.fit(); pop.classList.remove("on"); }
+      if (z === "reset") { mapInst.fit(); pop.classList.remove("on"); if (chip) chip.hidden = true; }
       else {
         const f = z === "in" ? 0.62 : 1.6;
         const v = mapInst.vb;
@@ -1029,8 +1047,18 @@
     const st = $("#mapSideToggle"), side = $("#mapsSide");
     if (st) st.addEventListener("click", () => side.classList.toggle("open"));
 
+    const chip = $("#mhFocus");
     const focus = (params.get("focus") || "").toUpperCase();
-    if (focus && BY3[focus]) setTimeout(() => { mapInst.flyToISO(focus); mapInst.select(focus); }, 220);
+    if (focus && BY3[focus]) {
+      const fc = BY3[focus];
+      chip.hidden = false;
+      chip.href = `#/c/${fc.iso3}`;
+      chip.innerHTML = `${ic("back")}<span>${esc(fc.name)} profile</span>`;
+      setTimeout(() => {
+        if (!mapInst.flyToISO(focus)) mapInst.fit();
+        mapInst.select(focus);
+      }, 180);
+    }
     const onResize = () => { if (mapInst) { mapInst._rs = null; mapInst.rescale(); } };
     window.addEventListener("resize", onResize, { once: true });
   };
@@ -1378,10 +1406,10 @@
     </div></div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("download")}Take it with you</h3><span class="ch-note">Android</span></div><div class="card-b">
       <p class="prose">The whole atlas ships as a single Android app. No network, no accounts, no tracking — 250 country profiles, relief maps and the field test live inside the APK.</p>
-      <a class="btn" style="margin-top:12px" href="download/Meridian-1.0.apk" download>${ic("download")}Download the APK · 16 MB</a>
+      <a class="btn" style="margin-top:12px" href="download/Meridian-1.1.apk" download>${ic("download")}Download the APK · 16 MB</a>
     </div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("compass")}Credits</h3></div><div class="card-b"><div class="prose">
-      <p>Typefaces: Fraunces, Plus Jakarta Sans and IBM Plex Mono (SIL Open Font License). Flags: flagcdn.com. Mine locations: Wikidata contributors (CC0).</p>
+      <p>Typefaces: Bodoni Moda (display), Newsreader (long-form), Archivo (interface) and Space Mono (data) — all self-hosted, SIL Open Font License. Flags: flagcdn.com. Mine locations: Wikidata contributors (CC0).</p>
       <p>Meridian is an educational atlas. Borders are drawn for cartographic convenience and do not imply endorsement of any claim. Data may lag events; check the primary sources for decisions that matter.</p>
     </div></div></div>
   </div>`;
