@@ -931,7 +931,7 @@
 
   routes.maps = (seg, params) => {
     const focus = (params.get("focus") || "").toUpperCase();
-    const layer = params.get("layer") || "political";
+    const layer = layerParam(params);
     return `<div class="maps-page">
       <aside class="maps-side" id="mapsSide">
         <div class="ms-block"><h3>Base map</h3>
@@ -962,6 +962,24 @@
     </div>`;
   };
 
+  const BIOME_SHORT = {
+    "Tundra": "Tundra",
+    "Tropical & Subtropical Moist Broadleaf Forests": "Tropical moist forest",
+    "Mediterranean Forests, Woodlands & Scrub": "Mediterranean",
+    "Deserts & Xeric Shrublands": "Desert",
+    "Temperate Grasslands, Savannas & Shrublands": "Temperate grass",
+    "Boreal Forests/Taiga": "Boreal taiga",
+    "Temperate Conifer Forests": "Temperate conifer",
+    "Temperate Broadleaf & Mixed Forests": "Temperate broadleaf",
+    "Montane Grasslands & Shrublands": "Montane grass",
+    "Mangroves": "Mangroves",
+    "Flooded Grasslands & Savannas": "Flooded grass",
+    "Tropical & Subtropical Grasslands, Savannas & Shrublands": "Tropical savanna",
+    "Tropical & Subtropical Dry Broadleaf Forests": "Tropical dry forest",
+    "Tropical & Subtropical Coniferous Forests": "Tropical conifer"
+  };
+  const shortBiome = k => BIOME_SHORT[k] || k;
+
   function legendFor(key, dom) {
     const box = $("#mapLegend"), box2 = $("#mapLegendBox");
     if (!box) return;
@@ -969,7 +987,7 @@
     if (key === "biomes") {
       const items = Object.entries((A.biomes && A.biomes.legend) || {}).filter(([k]) => k !== "N/A");
       html = `<div class="legend"><div class="legend-title">Biome</div><div class="legend-items">${items.map(([k, col]) => `<div><i style="background:${col}"></i>${esc(k)}</div>`).join("")}</div></div>`;
-      if (box2) box2.innerHTML = `<div class="ml-t">Biomes</div><div class="ml-items">${items.slice(0, 6).map(([k, col]) => `<div><i style="background:${col}"></i>${esc(k.split(" ")[0])}</div>`).join("")}</div>`;
+      if (box2) box2.innerHTML = `<div class="ml-t">Biomes</div><div class="ml-items">${items.map(([k, col]) => `<div><i style="background:${col}"></i>${esc(shortBiome(k))}</div>`).join("")}</div>`;
     } else if (key === "political") {
       const items = CONT_ORDER.map(k => [k, (CONT[k] || {}).color || "#999"]);
       html = `<div class="legend"><div class="legend-title">Continent</div><div class="legend-items">${items.map(([k, col]) => `<div><i style="background:${col}"></i>${esc(k)}</div>`).join("")}</div></div>`;
@@ -988,10 +1006,17 @@
     box.innerHTML = html;
   }
 
+  // `?base=relief` is the friendly spelling used by links elsewhere in the app.
+  function layerParam(params) {
+    let key = (params.get("layer") || params.get("base") || "political").toLowerCase();
+    if (key === "relief" || key === "topo") key = "terrain";
+    return LAYERS.some(([k]) => k === key) ? key : "political";
+  }
+
   routes["maps:mount"] = (seg, params) => {
     const stage = $("#mapStage"), svg = $("#bigmap");
     if (!stage || !svg) return;
-    let layer = params.get("layer") || "political";
+    let layer = layerParam(params);
     const pop = $("#mapPop"), tip = $("#mapTip");
     const placePop = (iso3, cx, cy) => {
       const c = BY3[iso3]; if (!c) { pop.classList.remove("on"); return; }
@@ -1071,8 +1096,12 @@
       chip.href = `#/c/${fc.iso3}`;
       chip.innerHTML = `${ic("back")}<span>${esc(fc.name)} profile</span>`;
       setTimeout(() => {
+        mapInst.focusIso = focus;
         if (!mapInst.flyToISO(focus)) mapInst.fit();
         mapInst.select(focus);
+        mapInst.gCountryLabels.style.display = mapInst.layers.labels ? "" : "none";
+        mapInst._rs = null;
+        mapInst.rescale();
       }, 180);
     }
     const onResize = () => { if (mapInst) { mapInst._rs = null; mapInst.rescale(); } };
@@ -1422,7 +1451,7 @@
     </div></div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("download")}Take it with you</h3><span class="ch-note">Android</span></div><div class="card-b">
       <p class="prose">The whole atlas ships as a single Android app. No network, no accounts, no tracking — 250 country profiles, relief maps and the field test live inside the APK.</p>
-      <a class="btn" style="margin-top:12px" href="download/Meridian-1.1.apk" download>${ic("download")}Download the APK · 16 MB</a>
+      <a class="btn" style="margin-top:12px" href="download/Meridian-1.2.apk" download>${ic("download")}Download the APK · 16 MB</a>
     </div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("compass")}Credits</h3></div><div class="card-b"><div class="prose">
       <p>Typefaces: Bodoni Moda (display), Newsreader (long-form), Archivo (interface) and Space Mono (data) — all self-hosted, SIL Open Font License. Flags: flagcdn.com. Mine locations: Wikidata contributors (CC0).</p>

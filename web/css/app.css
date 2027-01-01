@@ -406,6 +406,7 @@ kbd{font-family:var(--font-m);font-size:9.5px;padding:2px 5px;border:1px solid v
 .mcountry{fill:#e8dfc8;stroke:rgba(26,22,17,.35);stroke-width:.7;vector-effect:non-scaling-stroke;transition:fill .15s}
 .mcountry:hover{fill:#e2c9a8}
 .mcountry.sel{fill:var(--terra)!important;stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
+svg[data-base="terrain"] .mcountry.sel,svg[data-base="biomes"] .mcountry.sel{fill-opacity:.22}
 .mcountry.nodata{fill:#ded6c4}
 .mriver{fill:none;stroke:#4d87a8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .mlake{fill:#a9cede;stroke:#6f9fb5;stroke-width:.6;vector-effect:non-scaling-stroke}

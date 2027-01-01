@@ -3,12 +3,14 @@
  * Minimal CDP driver for local checks: opens a URL in headless Chrome and
  * evaluates a JS expression against the page. Usage:
  *   node tools/cdp.js <url> "<js expression>" [waitMs]
- * The Chrome instance is launched by the caller on port 9222.
+ * The Chrome instance is launched by the caller; set CDP_PORT to pick one
+ * (default 9222).
  */
 const [, , url, expr, wait = "4000"] = process.argv;
+const PORT = process.env.CDP_PORT || "9222";
 
 async function main() {
-  const targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
+  const targets = await (await fetch("http://127.0.0.1:" + PORT + "/json/list")).json();
   const page = targets.find(t => t.type === "page");
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   let id = 0;

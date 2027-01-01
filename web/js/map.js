@@ -145,6 +145,7 @@
       this.vb = { x: -XB, y: -YB, w: 2 * XB, h: 2 * YB };
       this.metric = null;
       this.selected = null;
+      this.focusIso = null;
       this.onSelect = opts.onSelect || null;
       this.onHover = opts.onHover || null;
       this.onLayer = opts.onLayer || null;
@@ -220,7 +221,7 @@
           "data-iso3": g.iso3, style: "pointer-events:none;font-weight:600;letter-spacing:.08em"
         }, this.gCountryLabels);
         t.textContent = g.name.toUpperCase();
-        this.cLabels.push({ node: t, rank: i, area: g.area, g });
+        this.cLabels.push({ node: t, rank: i, area: g.area, g, txt: g.name.toUpperCase() });
       });
 
       this.pLabels = [];
@@ -229,9 +230,10 @@
         if (Math.abs(p[0]) > XB || Math.abs(p[1]) > YB) return;
         const cls = l.type === "peak" ? "mlabel peak" : /Desert/i.test(l.type || "") ? "mlabel desert" : /Range|mtn|Mountain/i.test(l.type || "") ? "mlabel mountain" : "mlabel";
         const t = el("text", { x: p[0], y: p[1], class: cls, "text-anchor": "middle" }, this.gLabels);
-        t.textContent = l.type === "peak" ? `${l.name} ${l.m || ""}`.trim() : l.name;
+        const txt = l.type === "peak" ? `${l.name} ${l.m || ""}`.trim() : l.name;
+        t.textContent = txt;
         tooltip(t, l.m ? `${l.name} — ${l.m} m` : `${l.name}${l.type ? " — " + l.type : ""}`);
-        this.pLabels.push({ node: t, x: p[0], y: p[1], type: l.type, name: l.name, m: l.m || 0 });
+        this.pLabels.push({ node: t, x: p[0], y: p[1], type: l.type, name: l.name, m: l.m || 0, txt });
       });
 
       this.cityNodes = [];
@@ -288,6 +290,7 @@
 
     setBase(key) {
       this.base = key;
+      this.svg.dataset.base = key;
       const isImg = key === "terrain" || key === "biomes";
       this.imgRelief.setAttribute("opacity", key === "terrain" ? 1 : key === "physical" ? 0.45 : 0);
       this.imgBiome.setAttribute("opacity", key === "biomes" ? 1 : 0);
@@ -320,7 +323,8 @@
           p.style.fill = isImg ? "transparent" : "";
           p.style.fillOpacity = "";
         });
-        this.gCountryLabels.style.display = "none";
+        // Relief and biome rasters read better with a single name, not a wall of them.
+        this.gCountryLabels.style.display = this.layers.labels && this.focusIso ? "" : "none";
       }
       if (this.selected && this.paths[this.selected]) this.paths[this.selected].classList.add("sel");
       if (this.onLayer) this.onLayer(key, this.metric ? domain(this.metric) : null);
@@ -396,16 +400,27 @@
     rescale() {
       const w = this.vb.w;
       const s = w / (2 * XB);
-      if (this._rs === s) return;
+      // Labels keep a constant on-screen size: sizes are set in user units from the
+      // current pixels-per-unit, so phones and desktops both get readable type.
+      const px = this.svg.clientWidth || 1000;
+      const u = w / px;
+      if (this._rs === s && this._rp === px) return;
       this._rs = s;
-      this.gCountryLabels.setAttribute("font-size", (0.0125 * w).toFixed(4));
-      this.gCountryLabels.setAttribute("letter-spacing", (0.002 * w).toFixed(4));
-      this.gLabels.setAttribute("font-size", (0.0115 * w).toFixed(4));
-      this.gCities.setAttribute("font-size", (0.0105 * w).toFixed(4));
+      this._rp = px;
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const fsC = clamp(px * 0.0115, 9.5, 15) * u;
+      const fsL = clamp(px * 0.0098, 8.5, 13) * u;
+      const fsCity = clamp(px * 0.009, 8, 12) * u;
+      this._fsC = fsC;
+      this._fsL = fsL;
+      this.gCountryLabels.setAttribute("font-size", fsC.toFixed(5));
+      this.gCountryLabels.setAttribute("letter-spacing", (fsC * 0.14).toFixed(5));
+      this.gLabels.setAttribute("font-size", fsL.toFixed(5));
+      this.gCities.setAttribute("font-size", fsCity.toFixed(5));
       this.gCities.setAttribute("font-weight", "600");
-      this.cityNodes.forEach(n => n.dot.setAttribute("r", (0.0042 * w).toFixed(4)));
-      this.parkNodes.forEach(n => n.dot.setAttribute("r", (0.0048 * w).toFixed(4)));
-      this.mineNodes.forEach(n => n.dot.setAttribute("r", (0.0038 * w).toFixed(4)));
+      this.cityNodes.forEach(n => n.dot.setAttribute("r", (3.2 * u).toFixed(5)));
+      this.parkNodes.forEach(n => n.dot.setAttribute("r", (3.4 * u).toFixed(5)));
+      this.mineNodes.forEach(n => n.dot.setAttribute("r", (2.8 * u).toFixed(5)));
       // s == 1 at world view; detail labels appear as you zoom in, coarse ones drop out.
       const peakCands = [], coarseBoxes = [];
       this.pLabels.forEach(n => {
@@ -415,17 +430,18 @@
           if (inRange) peakCands.push(n);
           return;
         }
+        // s is the viewport width relative to the world, so a smaller s means a closer zoom.
         let show;
         switch (n.type) {
-          case "waterfall": show = s < 0.8; break;
-          case "cape": show = s > 0.45; break;
-          case "island": show = s > 0.55; break;
-          case "island group": show = s > 0.5; break;
+          case "waterfall": show = s < 0.35; break;
+          case "cape": show = s < 0.18; break;
+          case "island": show = s < 0.15; break;
+          case "island group": show = s < 0.15; break;
           case "pole": show = true; break;
-          default: show = s > 0.4;
+          default: show = s < 0.6;
         }
         n.node.style.display = show ? "" : "none";
-        if (show && s < 0.5) coarseBoxes.push(n);
+        if (show) coarseBoxes.push(n);
       });
       this.cityNodes.forEach(n => {
         const show = w < 1.15 && n.pop > (w < 0.5 ? 300000 : 1500000);
@@ -433,20 +449,24 @@
         n.lab.style.display = show ? "" : "none";
       });
       const maxLabels = Math.round(16 + 230 * Math.pow(1 - s, 1.5));
-      const fs = 0.0125 * w, placed = [];
+      const fs = this._fsC, placed = [];
       const inView = (x, y) => x > this.vb.x && x < this.vb.x + this.vb.w && y > this.vb.y && y < this.vb.y + this.vb.h;
       coarseBoxes.forEach(n => {
-        const txt = n.node.textContent || "";
-        const bw = txt.length * 0.0115 * w * 0.56, bh = 0.0115 * w * 1.15;
-        placed.push([n.x - bw / 2, n.y - bh / 2, n.x + bw / 2, n.y + bh / 2]);
+        const txt = n.txt || "";
+        const bw = txt.length * this._fsL * 0.56, bh = this._fsL * 1.15;
+        const box = [n.x - bw / 2, n.y - bh / 2, n.x + bw / 2, n.y + bh / 2];
+        if (box[0] < this.vb.x || box[2] > this.vb.x + this.vb.w) { n.node.style.display = "none"; return; }
+        placed.push(box);
       });
+      const sole = this.base === "political" ? null : this.focusIso;
       this.cLabels.forEach(l => { l.node.style.display = "none"; });
       [...this.cLabels].sort((a, b) => a.rank - b.rank).forEach(l => {
+        if (sole && l.g.iso3 !== sole) return;
         if (l.rank >= maxLabels) return;
-        const txt = l.node.textContent || "";
+        const txt = l.txt || "";
         const x = +l.node.getAttribute("x"), y = +l.node.getAttribute("y");
         if (!inView(x, y)) return;
-        const bw = txt.length * fs * 0.72, bh = fs * 1.2;
+        const bw = txt.length * fs * 0.8, bh = fs * 1.2;
         const box = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
         if (box[0] < this.vb.x || box[2] > this.vb.x + this.vb.w) return;
         if (placed.some(p => !(box[2] < p[0] || box[0] > p[2] || box[3] < p[1] || box[1] > p[3]))) return;
@@ -460,9 +480,10 @@
       for (const n of peakCands) {
         if (peakShown >= peakCap) break;
         if (!inView(n.x, n.y)) continue;
-        const txt = n.node.textContent || "";
-        const pf = 0.0115 * w, bw = txt.length * pf * 0.56, bh = pf * 1.15;
+        const txt = n.txt || "";
+        const pf = this._fsL, bw = txt.length * pf * 0.56, bh = pf * 1.15;
         const box = [n.x - bw / 2, n.y - bh / 2, n.x + bw / 2, n.y + bh / 2];
+        if (box[0] < this.vb.x || box[2] > this.vb.x + this.vb.w) continue;
         if (placed.some(p => !(box[2] < p[0] || box[0] > p[2] || box[3] < p[1] || box[1] > p[3]))) continue;
         placed.push(box);
         n.node.style.display = "";

@@ -3,8 +3,8 @@
 # Requires: JDK 17+, Android SDK build-tools 34 and platform android-34.
 set -euo pipefail
 
-VER="${VER:-1.1}"          # marketing version
-CODE="${CODE:-2}"         # monotonic version code
+VER="${VER:-1.2}"          # marketing version
+CODE="${CODE:-3}"         # monotonic version code
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_SDK_ROOT:-/workspace/android-sdk}"
