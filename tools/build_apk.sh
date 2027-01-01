@@ -3,8 +3,8 @@
 # Requires: JDK 17+, Android SDK build-tools 34 and platform android-34.
 set -euo pipefail
 
-VER="${VER:-1.2.1}"          # marketing version
-CODE="${CODE:-4}"         # monotonic version code
+VER="${VER:-1.3.0}"          # marketing version
+CODE="${CODE:-5}"         # monotonic version code
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_SDK_ROOT:-/workspace/android-sdk}"
@@ -19,6 +19,8 @@ rm -rf "$APP/assets"
 mkdir -p "$APP/assets"
 cp -a "$ROOT/web/." "$APP/assets/"
 rm -rf "$APP/assets/download"
+# The JSON/GeoJSON under data/ are build inputs; the app reads the bundled .js only.
+rm -f "$APP"/assets/data/*.json "$APP"/assets/data/*.geojson
 
 echo "==> compiling resources"
 mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex"

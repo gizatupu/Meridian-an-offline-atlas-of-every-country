@@ -12,6 +12,9 @@ import re
 WEB = pathlib.Path(__file__).resolve().parent.parent / "web"
 SKIP_DIRS = {"download"}
 SKIP_FILES = {"sw.js"}
+# Data intermediates are build inputs; the app ships the bundled .js instead, so
+# precaching the raw JSON/GeoJSON would only cost a first visit ~12 MB.
+SKIP_SUFFIXES = (".geojson",)
 
 
 def collect():
@@ -21,6 +24,8 @@ def collect():
             continue
         rel = p.relative_to(WEB)
         if rel.parts[0] in SKIP_DIRS or rel.name in SKIP_FILES:
+            continue
+        if rel.parts[0] == "data" and (rel.suffix in SKIP_SUFFIXES or rel.suffix == ".json"):
             continue
         files.append((rel.as_posix(), p.stat().st_size))
     return files

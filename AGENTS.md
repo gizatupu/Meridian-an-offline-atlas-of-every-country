@@ -47,7 +47,14 @@ category, plus the raw Factbook tree under `facts`.
 - **Label priority uses land area, not bbox area**: bbox area puts antimeridian-spanning
   territories (Kiribati, Fiji, NZ) first, so they win label slots at world zoom.
 - **APK size**: `web/download/` holds the published APK; `build_apk.sh` deletes
-  `android/assets/download` after syncing so the app does not nest a copy of itself.
+  `android/assets/download` after syncing so the app does not nest a copy of itself, and drops
+  `assets/data/*.json` / `*.geojson`, which are build inputs for the `.js` bundles and cost ~3 MB
+  of download. `tools/gen_sw.py` skips the same files so the PWA cache stays lean.
+- **The map viewBox follows the element aspect**: `heightFor(w) = w / aspect()` and `clampView()`
+  always derives `h`. An earlier build forced the 2:1 world aspect into every frame, so on a tall
+  phone (0.58 aspect) the SVG scaled to fit the width and showed ~3.5x more vertical span than
+  the zoom logic assumed — maps looked broken and mis-scaled in the APK. Never hard-code `2*YB`
+  as a viewport height.
 - **Peaks need coordinates**: the features bundle derives summits from
   `build/raw/ne_10m_geography_regions_elevation_points.geojson`, which is sparse; it is topped up
   from Wikidata (summits >= 3,500 m plus each country's `P610` high point, keyed by `P297` ISO-2).
@@ -100,6 +107,35 @@ because `textContent` also picks up the `<title>` tooltip text and doubles the m
 `this.focusIso` keeps the focused country's name on the relief and biome bases, where the full set
 of country names is suppressed. Layer deep links accept `?layer=` or the friendlier `?base=relief`
 and `?base=topo`.
+
+## Map rasters
+
+`raster()` picks what picture sits under the vectors. Nothing carries an `href` until its base map
+is shown, so a political map decodes no imagery at all.
+
+- World relief: `assets/maps/relief.jpg` (4200 px) on desktop, `relief-small.jpg` (2000 px) when
+  `clientWidth * devicePixelRatio < 2400`. The half-size decode is 4x cheaper and invisible on a
+  phone.
+- Country terrain: `topoAt()` returns a country whose 820 px raster covers the *whole* viewport
+  (`topoCoverage >= 0.995`), focused country first, then the smallest box. That rule exists because
+  a partially covered viewport shows a blur line where the sharp raster meets the soft world image.
+  `flyToISO()` therefore prefers a view that fits inside the country box (terrain only) and falls
+  back to the world image for wide countries on tall screens.
+- Padded `topoBounds` overlap, so coverage is tested against the view *centre*, not any overlap.
+
+## QA in a headless browser
+
+`tools/cdp.js <url> "<expr>" [waitMs]` drives the Chrome instance started on `CDP_PORT`. Env flags:
+
+```
+CDP_MOBILE=390x844   emulates a phone (DSF 2, touch)
+CDP_THROTTLE=4       CPU slowdown, useful for boot/render budgets
+CDP_OFFLINE=1        drops the network and reloads before evaluating
+CDP_SHOT=/tmp/x.png  screenshot after the wait
+```
+
+`CDP_OFFLINE=1` against `http://127.0.0.1:12000/` is the offline regression test: the service
+worker must serve every route and map with the network down.
 
 ## Building the APK
 

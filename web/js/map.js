@@ -142,7 +142,7 @@
       this.opts = opts;
       this.base = "political";
       this.layers = Object.assign({ rivers: true, lakes: true, labels: true, cities: false, parks: false, mines: false, borders: true, graticule: true }, opts.layers || {});
-      this.vb = { x: -XB, y: -YB, w: 2 * XB, h: 2 * YB };
+      this.vb = { x: -XB, y: -YB / 2, w: 2 * XB, h: YB };
       this.metric = null;
       this.selected = null;
       this.focusIso = null;
@@ -157,8 +157,15 @@
     build() {
       const svg = this.svg;
       svg.setAttribute("viewBox", `${-XB} ${-YB} ${2 * XB} ${2 * YB}`);
-      svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      svg.setAttribute("preserveAspectRatio", "none");
       this.root = group(svg, "root");
+
+      // A hairline plate around the projection: on tall screens the world view
+      // leaves margin above and below, and the frame makes that read as a plate.
+      el("rect", {
+        x: -XB, y: -YB, width: 2 * XB, height: 2 * YB,
+        class: "worldframe", "vector-effect": "non-scaling-stroke"
+      }, this.root);
 
       this.gRat = group(this.root, "graticule");
       for (let lon = -150; lon <= 150; lon += 30) {
@@ -172,13 +179,20 @@
         el("path", { d: pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(3) + " " + p[1].toFixed(3)).join(""), class: "grat" }, this.gRat);
       }
 
+      // Rasters carry no href until their base map is shown, so a political map
+      // never pays for decoding a 4200 px world image.
       this.imgRelief = el("image", {
         x: -XB, y: -YB, width: 2 * XB, height: 2 * YB,
-        preserveAspectRatio: "none", href: "assets/maps/relief.jpg", opacity: 0
+        preserveAspectRatio: "none", opacity: 0
       }, this.root);
       this.imgBiome = el("image", {
         x: -XB, y: -YB, width: 2 * XB, height: 2 * YB,
-        preserveAspectRatio: "none", href: "assets/maps/biomes.png", opacity: 0
+        preserveAspectRatio: "none", opacity: 0
+      }, this.root);
+      // Country-scale terrain: one 820 px raster per country instead of a huge upscale.
+      this.imgTopo = el("image", {
+        x: 0, y: 0, width: 0, height: 0,
+        preserveAspectRatio: "none", opacity: 0
       }, this.root);
 
       this.gLakes = group(this.root, "lakes");
@@ -292,8 +306,11 @@
       this.base = key;
       this.svg.dataset.base = key;
       const isImg = key === "terrain" || key === "biomes";
+      if (key === "terrain" || key === "physical") this.loadWorldRelief();
+      if (key === "biomes") this.loadBiome();
       this.imgRelief.setAttribute("opacity", key === "terrain" ? 1 : key === "physical" ? 0.45 : 0);
       this.imgBiome.setAttribute("opacity", key === "biomes" ? 1 : 0);
+      this.raster();
       this.metric = METRICS[key] ? METRICS[key] : null;
 
       if (this.metric) {
@@ -327,25 +344,107 @@
         this.gCountryLabels.style.display = this.layers.labels && this.focusIso ? "" : "none";
       }
       if (this.selected && this.paths[this.selected]) this.paths[this.selected].classList.add("sel");
+      if (key === "terrain" && this.focusIso && (MD.topoBounds || {})[this.focusIso]) this.flyToISO(this.focusIso);
       if (this.onLayer) this.onLayer(key, this.metric ? domain(this.metric) : null);
     }
 
     setMetric(key) { this.setBase(key); }
 
+    loadWorldRelief() {
+      if (this.imgRelief.getAttribute("href")) return;
+      // Phones never show more than ~1200 device pixels of world map, so the
+      // half-size raster is indistinguishable there and decodes four times faster.
+      const px = (this.svg.clientWidth || 1000) * (window.devicePixelRatio || 1);
+      this.imgRelief.setAttribute("href", px < 2400 ? "assets/maps/relief-small.jpg" : "assets/maps/relief.jpg");
+    }
+
+    loadBiome() {
+      if (!this.imgBiome.getAttribute("href")) this.imgBiome.setAttribute("href", "assets/maps/biomes.png");
+    }
+
+    /* Share of the view a country raster covers, or 0 when it does not span the
+       view centre — padded boxes overlap, so the centre decides which one is meant. */
+    topoCoverage(iso, v) {
+      const b = (MD.topoBounds || {})[iso];
+      if (!b || b[2] - b[0] > 0.62) return 0;
+      const x0 = b[0], x1 = b[2], y0 = -b[3], y1 = -b[1];
+      const cx = v.x + v.w / 2, cy = v.y + v.h / 2;
+      if (cx < x0 || cx > x1 || cy < y0 || cy > y1) return 0;
+      const ox = Math.min(x1, v.x + v.w) - Math.max(x0, v.x);
+      const oy = Math.min(y1, v.y + v.h) - Math.max(y0, v.y);
+      return ox > 0 && oy > 0 ? (ox * oy) / (v.w * v.h) : 0;
+    }
+
+    /* Sharpest country raster for the view: the focused country first, then the
+       smallest box that covers every pixel of the screen. Requiring full coverage
+       keeps the sharp raster and the soft world image from meeting inside the
+       viewport, which showed up as a blur line on phones. */
+    topoAt(v) {
+      const TB = MD.topoBounds || {};
+      if (this.focusIso && this.topoCoverage(this.focusIso, v) >= 0.995) return this.focusIso;
+      let best = null, bestArea = Infinity;
+      for (const iso in TB) {
+        if (this.topoCoverage(iso, v) < 0.995) continue;
+        const b = TB[iso];
+        const area = (b[2] - b[0]) * (b[3] - b[1]);
+        if (area < bestArea) { bestArea = area; best = iso; }
+      }
+      return best;
+    }
+
+    raster() {
+      const iso = this.base === "terrain" && this.vb.w < 0.9 ? this.topoAt(this.vb) : null;
+      if (iso && this._topoIso !== iso) {
+        const b = MD.topoBounds[iso];
+        this._topoIso = iso;
+        this.imgTopo.setAttribute("href", `assets/maps/topo/${iso}.jpg`);
+        this.imgTopo.setAttribute("x", b[0]);
+        this.imgTopo.setAttribute("y", -b[3]);
+        this.imgTopo.setAttribute("width", b[2] - b[0]);
+        this.imgTopo.setAttribute("height", b[3] - b[1]);
+      }
+      this.imgTopo.setAttribute("opacity", iso ? 1 : 0);
+      this._topoOn = !!iso;
+    }
+
     fit(animate = true) {
-      this.animateTo({ x: -XB, y: -YB, w: 2 * XB, h: 2 * YB }, animate);
+      const w = 2 * XB, h = this.heightFor(w);
+      this.animateTo({ x: -XB, y: -h / 2, w, h }, animate);
     }
 
     flyToISO(iso3, pad = 1.25, animate = true) {
       const g = GEO_BY3[iso3];
       if (!g) return false;
+      const tb = this.base === "terrain" ? (MD.topoBounds || {})[iso3] : null;
+      // Terrain prefers a view that sits wholly inside the country raster: the
+      // sharp image then covers the frame and no blur line is visible. Wide
+      // countries on tall screens cannot manage that, so they keep the world image.
+      if (tb) {
+        const v = this.fitCandidate(g.bbox, 1.06);
+        if (this.viewInside(tb, v)) { this.animateTo(v, animate); return true; }
+      }
       return this.flyToBBox(g.bbox, pad, animate);
+    }
+
+    /* View that frames a bbox with the current element aspect, growing the shorter
+       side so nothing is cropped. */
+    fitCandidate(b, pad = 1.2) {
+      const bw = Math.max(b[2] - b[0], 2 * XB / 400), bh = Math.max(b[3] - b[1], 2 * XB / 400);
+      const ar = this.aspect();
+      let w = bw * pad, h = bh * pad;
+      if (w / h < ar) w = h * ar; else h = w / ar;
+      return { x: (b[0] + b[2]) / 2 - w / 2, y: (b[1] + b[3]) / 2 - h / 2, w, h };
+    }
+
+    viewInside(tb, v) {
+      return v.x >= tb[0] && v.x + v.w <= tb[2] && v.y >= -tb[3] && v.y + v.h <= -tb[1];
     }
 
     flyToBBox(b, pad = 1.2, animate = true) {
       if (!b || !b.every(v => isFinite(v))) return false;
       const bw = Math.max(b[2] - b[0], 2 * XB / 400), bh = Math.max(b[3] - b[1], 2 * XB / 400);
       const ar = this.aspect();
+
       let w = bw * pad, h = bh * pad;
       if (w / h < ar) w = h * ar; else h = w / ar;
       const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
@@ -356,6 +455,13 @@
     aspect() {
       const r = this.svg.getBoundingClientRect();
       return r.width && r.height ? r.width / r.height : 1.7;
+    }
+
+    /* The viewBox follows the element's own aspect so the projection stays
+       undistorted and nothing is letterboxed. On a phone that means a tall view,
+       on a desktop a wide one; the map fills the frame either way. */
+    heightFor(w) {
+      return w / this.aspect();
     }
 
     animateTo(target, animate = true) {
@@ -380,17 +486,22 @@
 
     setView(v) {
       this.vb = v;
+      const h = this.heightFor(v.w);
+      if (Math.abs(h - v.h) > v.h * 1e-4) { v.h = h; }
       this.svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+      const k = `${Math.round(v.x * 60)},${Math.round(v.y * 60)},${Math.round(v.w * 60)}`;
+      if (k !== this._rk) { this._rk = k; this.raster(); }
       this.rescale();
     }
 
     clampView(v) {
       if (!isFinite(v.w) || v.w <= 0) v.w = 2 * XB;
       v.w = Math.max(2 * XB / 240, Math.min(2 * XB, v.w));
-      v.h = v.w * (YB / XB);
+      v.h = this.heightFor(v.w);
       const slack = 0.08;
       const minX = -XB - slack, maxX = XB - v.w + slack;
-      const minY = -YB - slack, maxY = YB - v.h + slack;
+      let minY = -YB - slack, maxY = YB - v.h + slack;
+      if (minY > maxY) { minY = maxY = (minY + maxY) / 2; }
       if (!isFinite(v.x)) v.x = (minX + maxX) / 2;
       if (!isFinite(v.y)) v.y = (minY + maxY) / 2;
       v.x = Math.min(maxX, Math.max(minX, v.x));
@@ -398,6 +509,13 @@
     }
 
     rescale() {
+      // The element can change shape (rotation, split screen) without a view change.
+      const h = this.heightFor(this.vb.w);
+      if (Math.abs(h - this.vb.h) > this.vb.h * 1e-4) {
+        this.vb.h = h;
+        this.svg.setAttribute("viewBox", `${this.vb.x} ${this.vb.y} ${this.vb.w} ${this.vb.h}`);
+        this._rs = null;
+      }
       const w = this.vb.w;
       const s = w / (2 * XB);
       // Labels keep a constant on-screen size: sizes are set in user units from the

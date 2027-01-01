@@ -403,6 +403,7 @@ kbd{font-family:var(--font-m);font-size:9.5px;padding:2px 5px;border:1px solid v
 .map-stage svg.bigmap{width:100%;height:100%;display:block;cursor:grab;user-select:none}
 .map-stage svg.bigmap.dragging{cursor:grabbing}
 .map-stage .water{fill:#cfe2e8}
+.map-stage .worldframe{fill:none;stroke:rgba(28,26,23,.13);stroke-width:1px}
 .mcountry{fill:#e8dfc8;stroke:rgba(26,22,17,.35);stroke-width:.7;vector-effect:non-scaling-stroke;transition:fill .15s}
 .mcountry:hover{fill:#e2c9a8}
 .mcountry.sel{fill:var(--terra)!important;stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}

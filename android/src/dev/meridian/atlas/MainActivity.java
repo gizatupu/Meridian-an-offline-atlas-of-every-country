@@ -1,6 +1,7 @@
 package dev.meridian.atlas;
 
 import android.app.Activity;
+import android.content.ComponentCallbacks2;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -45,6 +46,9 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
 
         web.setWebViewClient(new AtlasClient(this));
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
 
         setContentView(web);
         if (state == null) web.loadUrl(START_URL);
@@ -61,6 +65,13 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // Country rasters are large; hand memory back before the system kills us.
+        if (web != null && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) web.freeMemory();
     }
 
     @Override

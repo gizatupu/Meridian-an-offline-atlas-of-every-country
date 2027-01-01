@@ -1447,14 +1447,14 @@
       <p><strong>Relief.</strong> The global and country relief images are rendered from NOAA ETOPO1 one-arc-minute elevation: hypsometric tints, a northwest hillshade and a light unsharp mask. The same projection and bounding boxes are used for the vector overlays.</p>
       <p><strong>Biomes.</strong> Biome shares are measured by rasterising the RESOLVE Ecoregions 2017 map at 0.1° and weighting each cell by latitude.</p>
       <p><strong>Facts.</strong> Country narratives, government, transport and economic data come from the CIA World Factbook (public domain). World Bank indicators fill gaps. National parks come from Wikidata.</p>
-      <p><strong>Offline.</strong> All data is embedded as JavaScript and all images are local files. The Android build loads the same folder from the APK assets.</p>
+      <p><strong>Offline.</strong> All data is embedded as JavaScript and all images are local files — no request ever leaves the device. The Android build loads the same folder from the APK assets, and terrain switches to a per-country relief raster once you are zoomed in, so the map stays sharp instead of upscaling one world image.</p>
     </div></div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("download")}Take it with you</h3><span class="ch-note">Android</span></div><div class="card-b">
       <p class="prose">The whole atlas ships as a single Android app. No network, no accounts, no tracking — 250 country profiles, relief maps and the field test live inside the APK.</p>
       ${location.protocol === "file:"
         ? `<p class="prose" style="margin-top:10px"><strong>You are reading this inside the installed app.</strong> Everything is already on this device, so there is nothing to download. To update, open the web atlas and install the newest APK over this one — field notes are kept.</p>`
-        : `<a class="btn" style="margin-top:12px" href="download/meridian.apk" download>${ic("download")}Download the APK · 16 MB</a>
-      <p class="prose" style="margin-top:8px;color:var(--muted);font-size:13px">Android 5.0+ · signed for in-place updates · version 1.2.1</p>`}
+        : `<a class="btn" style="margin-top:12px" href="download/meridian.apk" download>${ic("download")}Download the APK · 13 MB</a>
+      <p class="prose" style="margin-top:8px;color:var(--muted);font-size:13px">Android 5.0+ · signed for in-place updates · version 1.3.0</p>`}
     </div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("compass")}Credits</h3></div><div class="card-b"><div class="prose">
       <p>Typefaces: Bodoni Moda (display), Newsreader (long-form), Archivo (interface) and Space Mono (data) — all self-hosted, SIL Open Font License. Flags: flagcdn.com. Mine locations: Wikidata contributors (CC0).</p>
