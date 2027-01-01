@@ -286,7 +286,7 @@ kbd{font-family:var(--font-m);font-size:9.5px;padding:2px 5px;border:1px solid v
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:9px}
 .tile{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:linear-gradient(180deg,var(--card),rgba(247,241,226,.5))}
 .tile .t-k{font-family:var(--font-m);font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.tile .t-v{font-family:var(--font-d);font-size:22px;font-weight:450;letter-spacing:-.02em;line-height:1.1;margin-top:4px}
+.tile .t-v{font-family:var(--font-d);font-size:19.5px;font-weight:450;letter-spacing:-.01em;line-height:1.2;margin-top:4px}
 .tile .t-s{font-size:10px;color:var(--muted);margin-top:2px}
 
 .kv{display:flex;flex-direction:column}

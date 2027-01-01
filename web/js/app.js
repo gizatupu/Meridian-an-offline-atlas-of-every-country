@@ -421,7 +421,7 @@
         <div class="chero-main">
           <div class="chip-row">
             <span class="chip dot" style="color:${contColor};border-color:${contColor}55">${esc(c.continent || "")}</span>
-            ${c.subregion ? `<span class="chip">${esc(c.subregion)}</span>` : ""}
+            ${c.subregion && c.subregion !== c.continent ? `<span class="chip">${esc(c.subregion)}</span>` : ""}
             ${c.unMember ? `<span class="chip">UN member</span>` : ""}
             ${c.landlocked ? `<span class="chip">Landlocked</span>` : ""}
             <span class="chip">${esc(c.iso3)}</span>
@@ -630,6 +630,23 @@
 
   const MINERAL_COLORS = { "Energy": "#8E5A2B", "Base & industrial metals": "#5E7C8A", "Precious metals": "#B98726", "Industrial & agricultural minerals": "#7C8B5A", "Gemstones": "#8A4A6B", "Biological & water resources": "#3C6A44", "Other": "#8a7a63" };
 
+  // Factbook lists some resources twice (hydropower as energy and as water); show each once.
+  function mineralGroups(mins) {
+    const seen = new Set();
+    return Object.keys(mins).filter(k => (mins[k] || []).length).map(k => {
+      const items = mins[k].filter(m => {
+        const key = String(m).toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      if (!items.length) return "";
+      const color = MINERAL_COLORS[k] || "#8a7a63";
+      return `<div style="margin-bottom:12px"><div class="small" style="margin-bottom:5px;color:${MINERAL_COLORS[k] || "var(--muted)"}">${esc(k)}</div>
+        <div class="taglist">${items.map(m => `<span class="tag min"><i style="background:${color}"></i>${esc(m)}</span>`).join("")}</div></div>`;
+    }).join("");
+  }
+
   function tabMinerals(c) {
     const ph = c.physical || {};
     const mins = ph.minerals || {};
@@ -639,8 +656,7 @@
     return `
       ${card("What the ground gives", "gem", `
         ${ph.naturalResources ? `<p class="prose" style="margin-bottom:14px">${T(ph.naturalResources)}</p>` : ""}
-        ${keys.length ? keys.map(k => `<div style="margin-bottom:12px"><div class="small" style="margin-bottom:5px;color:${MINERAL_COLORS[k] || "var(--muted)"}">${esc(k)}</div>
-          <div class="taglist">${mins[k].map(m => `<span class="tag min"><i style="background:${MINERAL_COLORS[k] || "#8a7a63"}"></i>${esc(m)}</span>`).join("")}</div></div>`).join("") : `<p class="small">No mineral list is reported for this territory.</p>`}`)}
+        ${keys.length ? mineralGroups(mins) : `<p class="small">No mineral list is reported for this territory.</p>`}`)}
       ${mines.length ? card("Mining districts & named sites", "pin", `
         <div class="taglist">${mines.slice(0, 30).map(m => `<span class="tag"><i style="background:#8E5A2B"></i>${esc(m.name)}${m.material ? `<span class="small">${esc(m.material)}</span>` : ""}</span>`).join("")}</div>
         <div class="small" style="margin-top:10px">Named mines and mining districts from Wikidata, plotted on the country map.</div>`, `${mines.length} sites`) : ""}
