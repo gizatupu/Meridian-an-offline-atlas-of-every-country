@@ -82,8 +82,24 @@ chromium --headless=new --no-sandbox --remote-debugging-port=9222 --user-data-di
 node tools/cdp.js http://127.0.0.1:12000/ "caches.keys()" 3000   # then stop the server and re-navigate
 ```
 
+`tools/cdp.js` drives whichever Chromium is listening — set `CDP_PORT` to target a different one.
+A profile that already holds a cache will serve the *old* `app.js` back to you even with `?nosw`,
+because the inline `nosw` script unregisters after the document has loaded. When a change does not
+seem to take effect, load `?nosw` once, then load the page again; or start a throwaway profile.
+
 Navigation is cache-first with a background refresh; everything else is cache-first with a
 network fallback, so a first visit makes the whole atlas available offline.
+
+## Map labels
+
+`web/js/map.js` sizes every label from `svg.clientWidth` (pixels per user unit), not from the
+viewBox width, so type keeps a constant on-screen size on phones and desktops. `rescale()` caches
+on `scale:px` and fills `_fsC` / `_fsL`; the collision pass reuses those. Label records carry `txt`
+because `textContent` also picks up the `<title>` tooltip text and doubles the measured width.
+
+`this.focusIso` keeps the focused country's name on the relief and biome bases, where the full set
+of country names is suppressed. Layer deep links accept `?layer=` or the friendlier `?base=relief`
+and `?base=topo`.
 
 ## Signing
 
