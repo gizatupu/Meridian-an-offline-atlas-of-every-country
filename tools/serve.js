@@ -88,5 +88,9 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Meridian serving ${ROOT}`);
   console.log(`  local   http://127.0.0.1:${PORT}`);
-  console.log(`  apk     http://127.0.0.1:${PORT}/download/Meridian-1.0.apk`);
+  const apk = fs
+    .readdirSync(path.join(ROOT, "download"))
+    .filter(f => f.endsWith(".apk"))
+    .sort((a, b) => fs.statSync(path.join(ROOT, "download", b)).mtimeMs - fs.statSync(path.join(ROOT, "download", a)).mtimeMs)[0];
+  if (apk) console.log(`  apk     http://127.0.0.1:${PORT}/download/${apk}`);
 });
