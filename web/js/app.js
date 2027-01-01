@@ -1451,7 +1451,10 @@
     </div></div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("download")}Take it with you</h3><span class="ch-note">Android</span></div><div class="card-b">
       <p class="prose">The whole atlas ships as a single Android app. No network, no accounts, no tracking — 250 country profiles, relief maps and the field test live inside the APK.</p>
-      <a class="btn" style="margin-top:12px" href="download/Meridian-1.2.apk" download>${ic("download")}Download the APK · 16 MB</a>
+      ${location.protocol === "file:"
+        ? `<p class="prose" style="margin-top:10px"><strong>You are reading this inside the installed app.</strong> Everything is already on this device, so there is nothing to download. To update, open the web atlas and install the newest APK over this one — field notes are kept.</p>`
+        : `<a class="btn" style="margin-top:12px" href="download/meridian.apk" download>${ic("download")}Download the APK · 16 MB</a>
+      <p class="prose" style="margin-top:8px;color:var(--muted);font-size:13px">Android 5.0+ · signed for in-place updates · version 1.2.1</p>`}
     </div></div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${ic("compass")}Credits</h3></div><div class="card-b"><div class="prose">
       <p>Typefaces: Bodoni Moda (display), Newsreader (long-form), Archivo (interface) and Space Mono (data) — all self-hosted, SIL Open Font License. Flags: flagcdn.com. Mine locations: Wikidata contributors (CC0).</p>

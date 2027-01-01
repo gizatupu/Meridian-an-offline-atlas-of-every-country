@@ -29,6 +29,19 @@ const TYPES = {
   ".map": "application/json; charset=utf-8",
 };
 
+const DOWNLOADS = path.join(ROOT, "download");
+
+function latestApk() {
+  try {
+    return fs
+      .readdirSync(DOWNLOADS)
+      .filter(f => f.toLowerCase().endsWith(".apk"))
+      .sort((a, b) => fs.statSync(path.join(DOWNLOADS, b)).mtimeMs - fs.statSync(path.join(DOWNLOADS, a)).mtimeMs)[0];
+  } catch {
+    return undefined;
+  }
+}
+
 function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({ "Cache-Control": "no-store, max-age=0" }, headers || {}));
   res.end(body);
@@ -43,8 +56,15 @@ const server = http.createServer((req, res) => {
   }
   if (urlPath.endsWith("/")) urlPath += "index.html";
 
-  const filePath = path.join(ROOT, path.normalize(urlPath).replace(/^(\.\.[/\\])+/, ""));
+  let filePath = path.join(ROOT, path.normalize(urlPath).replace(/^(\.\.[/\\])+/, ""));
   if (!filePath.startsWith(ROOT)) return send(res, 403, "Forbidden");
+
+  // Old pages and installed copies link to whichever APK shipped with them, so any
+  // /download/*.apk that no longer exists is answered with the newest build.
+  if (/\.apk$/i.test(filePath) && !fs.existsSync(filePath)) {
+    const apk = latestApk();
+    if (apk) filePath = path.join(DOWNLOADS, apk);
+  }
 
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" });
@@ -57,6 +77,7 @@ const server = http.createServer((req, res) => {
       "Cache-Control": "no-store, max-age=0",
       "Service-Worker-Allowed": "/",
     };
+    if (type === TYPES[".apk"]) headers["Content-Disposition"] = `attachment; filename="${path.basename(filePath)}"`;
 
     if (range) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -88,9 +109,6 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Meridian serving ${ROOT}`);
   console.log(`  local   http://127.0.0.1:${PORT}`);
-  const apk = fs
-    .readdirSync(path.join(ROOT, "download"))
-    .filter(f => f.endsWith(".apk"))
-    .sort((a, b) => fs.statSync(path.join(ROOT, "download", b)).mtimeMs - fs.statSync(path.join(ROOT, "download", a)).mtimeMs)[0];
+  const apk = latestApk();
   if (apk) console.log(`  apk     http://127.0.0.1:${PORT}/download/${apk}`);
 });
